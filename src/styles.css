@@ -30,6 +30,8 @@
  */
 
 @theme inline {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -70,42 +72,65 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-spotify: var(--spotify);
+  --color-spotify-foreground: var(--spotify-foreground);
+  --color-genre-indie: var(--genre-indie);
+  --color-genre-eletronica: var(--genre-eletronica);
+  --color-genre-mpb: var(--genre-mpb);
+  --color-genre-jazz: var(--genre-jazz);
+  --color-genre-hiphop: var(--genre-hiphop);
+  --color-genre-rock: var(--genre-rock);
+  --color-genre-classica: var(--genre-classica);
 }
 
 :root {
+  color-scheme: dark;
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  --background: oklch(0.165 0.012 275);
+  --foreground: oklch(0.955 0.008 265);
+  --surface-canvas: oklch(0.182 0.012 275);
+  --surface-elevated: oklch(0.215 0.014 275);
+  --card: oklch(0.205 0.013 275);
+  --card-foreground: oklch(0.955 0.008 265);
+  --popover: oklch(0.22 0.015 275);
+  --popover-foreground: oklch(0.955 0.008 265);
+  --primary: oklch(0.585 0.215 277);
+  --primary-foreground: oklch(0.985 0.005 275);
+  --secondary: oklch(0.255 0.016 275);
+  --secondary-foreground: oklch(0.92 0.01 265);
+  --muted: oklch(0.24 0.014 275);
+  --muted-foreground: oklch(0.68 0.018 270);
+  --accent: oklch(0.275 0.02 275);
+  --accent-foreground: oklch(0.96 0.008 265);
+  --destructive: oklch(0.63 0.21 25);
+  --destructive-foreground: oklch(0.98 0.005 275);
+  --border: oklch(0.98 0.01 275 / 9%);
+  --input: oklch(0.98 0.01 275 / 12%);
+  --ring: oklch(0.585 0.215 277);
+  --spotify: oklch(0.68 0.185 148);
+  --spotify-foreground: oklch(0.15 0.02 150);
+  --genre-indie: oklch(0.75 0.085 155);
+  --genre-eletronica: oklch(0.65 0.175 282);
+  --genre-mpb: oklch(0.77 0.145 78);
+  --genre-jazz: oklch(0.67 0.105 245);
+  --genre-hiphop: oklch(0.69 0.145 45);
+  --genre-rock: oklch(0.63 0.155 24);
+  --genre-classica: oklch(0.72 0.03 255);
+  --chart-1: var(--genre-eletronica);
+  --chart-2: var(--genre-indie);
+  --chart-3: var(--genre-mpb);
+  --chart-4: var(--genre-hiphop);
+  --chart-5: var(--genre-rock);
+  --sidebar: oklch(0.198 0.013 275);
+  --sidebar-foreground: oklch(0.94 0.008 265);
+  --sidebar-primary: oklch(0.585 0.215 277);
+  --sidebar-primary-foreground: oklch(0.985 0.005 275);
+  --sidebar-accent: oklch(0.25 0.016 275);
+  --sidebar-accent-foreground: oklch(0.955 0.008 265);
+  --sidebar-border: oklch(0.98 0.01 275 / 9%);
+  --sidebar-ring: oklch(0.585 0.215 277);
 }
 
 .dark {
@@ -152,5 +177,12 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
   }
+}
+
+@utility scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.98 0.01 275 / 14%) transparent;
 }
