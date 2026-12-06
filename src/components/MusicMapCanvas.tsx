@@ -225,8 +225,8 @@ export function MusicMapCanvas({
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // Deep canvas background with subtle vignette
-      ctx.fillStyle = "#14151b";
+      // Deep canvas background matching Figma surface.canvas (#0B0D12)
+      ctx.fillStyle = "#0B0D12";
       ctx.fillRect(0, 0, width, height);
 
       const cam = cameraRef.current;
@@ -300,9 +300,9 @@ export function MusicMapCanvas({
         ctx.setLineDash([4 / cam.zoom, 4 / cam.zoom]);
         ctx.lineWidth = (isSelected ? 1.5 : 0.8) / cam.zoom;
         ctx.strokeStyle = isSelected
-          ? "rgba(180, 170, 255, 0.75)"
+          ? "#5865F2"
           : visible
-            ? "rgba(255, 255, 255, 0.16)"
+            ? "rgba(143, 152, 170, 0.32)"
             : "rgba(255, 255, 255, 0.04)";
         for (const nbId of s.neighbors.slice(0, 2)) {
           const nb = songMap.get(nbId);
@@ -318,17 +318,17 @@ export function MusicMapCanvas({
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
         ctx.strokeStyle = isSelected || isHovered
-          ? "#c8c2ff"
+          ? "#5865F2"
           : visible
-            ? "rgba(235, 238, 250, 0.65)"
-            : "rgba(235, 238, 250, 0.15)";
+            ? "#8F98AA"
+            : "rgba(143, 152, 170, 0.22)";
         ctx.lineWidth = (isSelected ? 2.2 : 1.3) / cam.zoom;
         ctx.stroke();
 
         if (!ghostLabelDrawn && s.x > 250 && Math.abs(s.y) < 120) {
           ghostLabelDrawn = true;
-          ctx.font = `500 ${12 / Math.max(cam.zoom, 0.85)}px "DM Sans", sans-serif`;
-          ctx.fillStyle = "rgba(220, 224, 240, 0.62)";
+          ctx.font = `500 ${12 / Math.max(cam.zoom, 0.85)}px "Inter", sans-serif`;
+          ctx.fillStyle = "#8F98AA";
           ctx.textAlign = "center";
           ctx.fillText("fantasma", s.x, s.y + 24);
         }

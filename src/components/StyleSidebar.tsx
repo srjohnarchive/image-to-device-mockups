@@ -18,6 +18,7 @@ interface StyleSidebarProps {
   country: string;
   onChangeCountry: (country: string) => void;
   likedCount: number;
+  onOpenCandidates: () => void;
 }
 
 export function StyleSidebar({
@@ -30,6 +31,7 @@ export function StyleSidebar({
   country,
   onChangeCountry,
   likedCount,
+  onOpenCandidates,
 }: StyleSidebarProps) {
   const [eraOpen, setEraOpen] = useState(false);
   const [countryOpen, setCountryOpen] = useState(true);
@@ -175,10 +177,17 @@ export function StyleSidebar({
       </div>
 
       {likedCount > 0 && (
-        <div className="mt-auto rounded-lg border border-border bg-surface-elevated px-3 py-2 text-xs text-muted-foreground">
-          <span className="font-semibold text-foreground">{likedCount}</span>{" "}
-          {likedCount === 1 ? "candidata salva" : "candidatas salvas"}
-        </div>
+        <button
+          type="button"
+          onClick={onOpenCandidates}
+          className="mt-auto flex items-center justify-between rounded-lg border border-border bg-surface-elevated px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+        >
+          <span>
+            <span className="font-semibold text-foreground">{likedCount}</span>{" "}
+            {likedCount === 1 ? "candidata salva" : "candidatas salvas"}
+          </span>
+          <span className="font-medium text-primary">Ver</span>
+        </button>
       )}
     </aside>
   );

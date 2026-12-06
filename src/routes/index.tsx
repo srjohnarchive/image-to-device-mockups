@@ -14,6 +14,7 @@ import {
   Sparkles,
   ThumbsDown,
   ThumbsUp,
+  User,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -30,6 +31,13 @@ import { MusicMapCanvas } from "@/components/MusicMapCanvas";
 import { SongInspector } from "@/components/SongInspector";
 import { StyleSidebar } from "@/components/StyleSidebar";
 import { AlbumCover } from "@/components/AlbumCover";
+import {
+  CandidatesModal,
+  EmptyPlaylistView,
+  ProfileView,
+  SyncStatusModal,
+  type SyncModalState,
+} from "@/components/NavigationViews";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -53,13 +61,13 @@ export const Route = createFileRoute("/")({
   component: TabulaSonorumPage,
 });
 
-type MobileTab = "mapa" | "descobrir" | "biblioteca";
+type MobileTab = "mapa" | "descobrir" | "biblioteca" | "perfil";
 
 const STORAGE_LIKED = "tabula-sonorum-liked-ghosts";
 const STORAGE_DISMISSED = "tabula-sonorum-dismissed-ghosts";
 
 function TabulaSonorumPage() {
-  const [playlistId, setPlaylistId] = useState<string>(PLAYLISTS[0].id);
+  const [playlistId, setPlaylistId] = useState<string | null>(PLAYLISTS[0].id);
   const [search, setSearch] = useState("");
   const [activeStyles, setActiveStyles] = useState<Set<StyleId>>(
     () => new Set(STYLES.map((s) => s.id)),
@@ -70,7 +78,10 @@ function TabulaSonorumPage() {
   const [selectedSongId, setSelectedSongId] = useState<string>("midnight-city");
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>("mapa");
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncModal, setSyncModal] = useState<SyncModalState | null>(null);
+  const [candidatesOpen, setCandidatesOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileSubView, setProfileSubView] = useState<"overview" | "privacy">("overview");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [focusSignal, setFocusSignal] = useState(0);
@@ -89,7 +100,26 @@ function TabulaSonorumPage() {
     }
   }, []);
 
-  const currentPlaylist = PLAYLISTS.find((p) => p.id === playlistId) ?? PLAYLISTS[0];
+  const currentPlaylist =
+    (playlistId ? PLAYLISTS.find((p) => p.id === playlistId) : undefined) ?? PLAYLISTS[0];
+  const isSyncing = syncModal?.status === "loading";
+
+  // Progress ticker for Importação / Loading & Sincronização / Progresso
+  useEffect(() => {
+    if (!syncModal || syncModal.status !== "loading") return;
+    const id = window.setInterval(() => {
+      setSyncModal((prev) => {
+        if (!prev || prev.status !== "loading") return prev;
+        const next = Math.min(100, prev.progress + 25);
+        if (next >= 100) {
+          toast.success(`Mapa pronto — ${prev.playlistName} atualizada.`);
+          return null;
+        }
+        return { ...prev, progress: next };
+      });
+    }, 280);
+    return () => window.clearInterval(id);
+  }, [syncModal?.status, syncModal?.mode, syncModal?.playlistName]);
 
   const matchingIds = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -116,6 +146,19 @@ function TabulaSonorumPage() {
   const availableGhosts = useMemo(
     () => ALL_SONGS.filter((s) => s.isGhost && !dismissedGhostIds.has(s.id)),
     [dismissedGhostIds],
+  );
+
+  const likedCandidates = useMemo(
+    () => ALL_SONGS.filter((s) => s.isGhost && likedGhostIds.has(s.id)),
+    [likedGhostIds],
+  );
+
+  const filteredLibrarySongs = useMemo(
+    () =>
+      ALL_SONGS.filter(
+        (s) => !s.isGhost && activeStyles.has(s.style) && matchingIds.has(s.id),
+      ).slice(0, 12),
+    [activeStyles, matchingIds],
   );
 
   const activeGhost = availableGhosts[0] ?? null;
@@ -171,13 +214,13 @@ function TabulaSonorumPage() {
     toast.success(`Me surpreenda: ${pick.title} — ${pick.artist}`);
   };
 
-  const handleSync = () => {
+  const startSyncFlow = (mode: "import" | "refresh", targetPlaylistId?: string) => {
     if (isSyncing) return;
-    setIsSyncing(true);
-    window.setTimeout(() => {
-      setIsSyncing(false);
-      toast.success("Mapa sincronizado — 842 músicas atualizadas.");
-    }, 900);
+    const pl = PLAYLISTS.find((p) => p.id === (targetPlaylistId ?? playlistId)) ?? PLAYLISTS[0];
+    setPlaylistId(pl.id);
+    setProfileOpen(false);
+    setMobileTab("mapa");
+    setSyncModal({ mode, status: "loading", playlistName: pl.name, progress: 20 });
   };
 
   const handleLikeGhost = (ghost: SongNode) => {
@@ -188,7 +231,9 @@ function TabulaSonorumPage() {
         toast.info(`"${ghost.title}" removida das candidatas.`);
       } else {
         next.add(ghost.id);
-        toast.success(`"${ghost.title}" adicionada à lista de candidatas!`);
+        toast.success(`"${ghost.title}" adicionada à lista de candidatas!`, {
+          action: { label: "Ver lista", onClick: () => setCandidatesOpen(true) },
+        });
       }
       localStorage.setItem(STORAGE_LIKED, JSON.stringify(Array.from(next)));
       return next;
@@ -241,14 +286,13 @@ function TabulaSonorumPage() {
           <label className="relative flex items-center">
             <Music className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <select
-              value={playlistId}
+              value={playlistId ?? "none"}
               onChange={(e) => {
-                setPlaylistId(e.target.value);
-                toast.info(
-                  `Playlist alternada para ${
-                    PLAYLISTS.find((p) => p.id === e.target.value)?.name ?? "Minha playlist"
-                  }`,
-                );
+                if (e.target.value === "none") {
+                  setPlaylistId(null);
+                } else {
+                  startSyncFlow("import", e.target.value);
+                }
               }}
               aria-label="Selecionar playlist"
               className="appearance-none rounded-lg border border-border bg-secondary/70 py-1.5 pr-7 pl-8 text-xs font-medium text-foreground outline-none transition-colors hover:bg-secondary focus:border-primary"
@@ -258,6 +302,7 @@ function TabulaSonorumPage() {
                   {pl.name}
                 </option>
               ))}
+              <option value="none">Sem playlist (início)</option>
             </select>
             <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground" />
           </label>
@@ -290,7 +335,7 @@ function TabulaSonorumPage() {
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={handleSync}
+            onClick={() => startSyncFlow("refresh")}
             className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-secondary/70 px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`} />
@@ -299,10 +344,21 @@ function TabulaSonorumPage() {
           <button
             type="button"
             onClick={handleSurpriseMe}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary-hover"
           >
             <RotateCw className="h-3.5 w-3.5" />
             Me surpreenda
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setProfileSubView("overview");
+              setProfileOpen(true);
+            }}
+            aria-label="Abrir perfil"
+            className="grid h-8 w-8 place-items-center rounded-full border border-border bg-secondary/70 text-foreground transition-colors hover:bg-secondary"
+          >
+            <User className="h-3.5 w-3.5" />
           </button>
         </div>
       </header>
@@ -351,8 +407,13 @@ function TabulaSonorumPage() {
         </div>
       </header>
 
-      {/* DESKTOP 3-COLUMN WORKSPACE */}
-      <main className="hidden min-h-0 flex-1 grid-cols-[216px_minmax(0,1fr)_288px] gap-3 p-3 lg:grid">
+      {/* EMPTY PLAYLIST STATE (Inicial / Sem playlist) */}
+      {!playlistId ? (
+        <EmptyPlaylistView onSelectPlaylist={(id) => startSyncFlow("import", id)} />
+      ) : (
+        <>
+          {/* DESKTOP 3-COLUMN WORKSPACE */}
+          <main className="hidden min-h-0 flex-1 grid-cols-[216px_minmax(0,1fr)_288px] gap-3 p-3 lg:grid">
         <div className="min-h-0 overflow-hidden rounded-xl border border-border bg-card">
           <StyleSidebar
             activeStyles={activeStyles}
@@ -364,6 +425,7 @@ function TabulaSonorumPage() {
             country={country}
             onChangeCountry={setCountry}
             likedCount={likedGhostIds.size}
+            onOpenCandidates={() => setCandidatesOpen(true)}
           />
         </div>
 
@@ -413,9 +475,18 @@ function TabulaSonorumPage() {
         {mobileTab === "descobrir" && (
           <div className="h-full space-y-5 overflow-y-auto p-4">
             <section>
-              <h2 className="font-[family-name:var(--font-display)] text-sm font-semibold text-foreground">
-                Bolinhas fantasma
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="font-[family-name:var(--font-display)] text-sm font-semibold text-foreground">
+                  Bolinhas fantasma
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setCandidatesOpen(true)}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Candidatas ({likedGhostIds.size})
+                </button>
+              </div>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Músicas parecidas com a sua playlist que você ainda não salvou.
               </p>
@@ -507,7 +578,7 @@ function TabulaSonorumPage() {
         )}
 
         {mobileTab === "biblioteca" && (
-          <div className="h-full overflow-y-auto bg-card">
+          <div className="flex h-full flex-col overflow-y-auto bg-card">
             <StyleSidebar
               activeStyles={activeStyles}
               focusedStyle={focusedStyle}
@@ -518,6 +589,50 @@ function TabulaSonorumPage() {
               country={country}
               onChangeCountry={setCountry}
               likedCount={likedGhostIds.size}
+              onOpenCandidates={() => setCandidatesOpen(true)}
+            />
+            <div className="border-t border-border p-4">
+              <h3 className="text-xs font-semibold text-foreground">
+                Músicas da biblioteca ({filteredLibrarySongs.length})
+              </h3>
+              <ul className="mt-2.5 space-y-1.5">
+                {filteredLibrarySongs.map((song) => (
+                  <li key={song.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileTab("mapa");
+                        handleSelectSong(song, true);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-accent/70"
+                    >
+                      <AlbumCover
+                        theme={song.coverTheme}
+                        title={song.title}
+                        className="h-9 w-9 rounded-md"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-foreground">{song.title}</p>
+                        <p className="truncate text-[11px] text-muted-foreground">{song.artist}</p>
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
+        {mobileTab === "perfil" && (
+          <div className="h-full overflow-y-auto bg-card">
+            <ProfileView
+              playlistName={currentPlaylist.name}
+              totalSongs={currentPlaylist.total}
+              likedCount={likedGhostIds.size}
+              subView={profileSubView}
+              onChangeSubView={setProfileSubView}
+              onTriggerSync={() => startSyncFlow("refresh")}
+              onOpenEmptyPlaylist={() => setPlaylistId(null)}
             />
           </div>
         )}
@@ -593,16 +708,68 @@ function TabulaSonorumPage() {
         </div>
       </footer>
 
-      {/* MOBILE BOTTOM NAV (Mapa / Descobrir / Biblioteca) */}
+        </>
+      )}
+
+      {/* DESKTOP PROFILE MODAL */}
+      {profileOpen && (
+        <div className="fixed inset-0 z-50 hidden items-center justify-center bg-surface-overlay p-4 backdrop-blur-xs lg:flex">
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-card shadow-2xl">
+            <ProfileView
+              playlistName={currentPlaylist.name}
+              totalSongs={currentPlaylist.total}
+              likedCount={likedGhostIds.size}
+              subView={profileSubView}
+              onChangeSubView={setProfileSubView}
+              onTriggerSync={() => startSyncFlow("refresh")}
+              onOpenEmptyPlaylist={() => {
+                setProfileOpen(false);
+                setPlaylistId(null);
+              }}
+              onClose={() => setProfileOpen(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* SYNC / IMPORT LOADING & ERROR MODAL */}
+      {syncModal && (
+        <SyncStatusModal
+          state={syncModal}
+          onSimulateError={() =>
+            setSyncModal((prev) => (prev ? { ...prev, status: "error" } : prev))
+          }
+          onRetry={() =>
+            setSyncModal((prev) => (prev ? { ...prev, status: "loading", progress: 20 } : prev))
+          }
+          onClose={() => setSyncModal(null)}
+        />
+      )}
+
+      {/* CANDIDATES MODAL */}
+      {candidatesOpen && (
+        <CandidatesModal
+          candidates={likedCandidates}
+          onSelectSong={(song) => {
+            setMobileTab("mapa");
+            handleSelectSong(song, true);
+          }}
+          onRemove={handleLikeGhost}
+          onClose={() => setCandidatesOpen(false)}
+        />
+      )}
+
+      {/* MOBILE BOTTOM NAV (Mapa / Descobrir / Biblioteca / Perfil) */}
       <nav
         aria-label="Navegação principal"
-        className="grid shrink-0 grid-cols-3 border-t border-border bg-card px-2 py-1.5 lg:hidden"
+        className="grid shrink-0 grid-cols-4 border-t border-border bg-card px-2 py-1.5 lg:hidden"
       >
         {(
           [
             { id: "mapa", label: "Mapa", icon: LayoutGrid },
             { id: "descobrir", label: "Descobrir", icon: Compass },
             { id: "biblioteca", label: "Biblioteca", icon: Library },
+            { id: "perfil", label: "Perfil", icon: User },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -611,7 +778,10 @@ function TabulaSonorumPage() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setMobileTab(tab.id)}
+              onClick={() => {
+                if (tab.id === "perfil") setProfileSubView("overview");
+                setMobileTab(tab.id);
+              }}
               className={`flex flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition-colors ${
                 active ? "bg-primary/18 text-foreground" : "text-muted-foreground"
               }`}
